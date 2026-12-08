@@ -88,23 +88,37 @@ def _parse_start_utc(raw_query: str | None) -> int | None:
 
 
 class _ProxyHandler(http.server.BaseHTTPRequestHandler):
-    server_version = "EONProxy/1.2"
+    server_version = "EONProxy/1.3"
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt: str, *args) -> None:
         pass
 
-    def _upstream_headers(self) -> dict[str, str]:
-        return {"User-Agent": self.server._eon_user_agent}
+    def _upstream_headers(self, url: str = "") -> dict[str, str]:
+        headers: dict[str, str] = {
+            "User-Agent": self.server._eon_user_agent,
+            "Accept": "*/*",
+            "Connection": "close",
+        }
+        if url:
+            parsed = urllib.parse.urlparse(url)
+            if parsed.scheme and parsed.netloc:
+                origin = f"{parsed.scheme}://{parsed.netloc}"
+                headers["Origin"] = origin
+                headers["Referer"] = f"{origin}/"
+        return headers
 
     def _send_bytes(self, body: bytes, content_type: str, cache_control: str = "no-cache") -> None:
-        self.send_response(200)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", cache_control)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", cache_control)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def _send_playlist(self, text: str) -> None:
         self._send_bytes(text.encode("utf-8"), "application/vnd.apple.mpegurl")
@@ -147,31 +161,45 @@ class _ProxyHandler(http.server.BaseHTTPRequestHandler):
     def _proxy_segment(self, url: str) -> None:
         import requests
 
+        last_exc: Exception | None = None
+        for attempt in range(3):
+            try:
+                with requests.Session() as sess:
+                    resp = sess.get(
+                        url,
+                        headers=self._upstream_headers(url),
+                        timeout=25,
+                        stream=True,
+                    )
+                    resp.raise_for_status()
+                    content = b"".join(
+                        chunk for chunk in resp.iter_content(chunk_size=16384) if chunk
+                    )
+                self.send_response(200)
+                self.send_header("Content-Type", "video/mp2t")
+                self.send_header("Content-Length", str(len(content)))
+                self.send_header("Cache-Control", "public, max-age=60")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(content)
+                return
+            except (BrokenPipeError, ConnectionResetError):
+                return
+            except Exception as exc:
+                last_exc = exc
+                time.sleep(0.25 * (attempt + 1))
+
+        print(f"[EON proxy] segment fetch failed: {last_exc}", file=sys.stderr, flush=True)
         try:
-            resp = requests.get(
-                url,
-                headers=self._upstream_headers(),
-                timeout=30,
-                stream=True,
-            )
-            self.send_response(resp.status_code)
-            for key, value in resp.headers.items():
-                if key.lower() in ("content-type", "content-length", "accept-ranges"):
-                    self.send_header(key, value)
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.end_headers()
-            for chunk in resp.iter_content(chunk_size=8192):
-                if chunk:
-                    self.wfile.write(chunk)
-        except Exception as exc:
-            print(f"[EON proxy] segment fetch failed: {exc}", file=sys.stderr, flush=True)
             self.send_response(502)
             self.end_headers()
+        except Exception:
+            pass
 
     def _rewrite_master(self, url: str) -> str:
         import requests
 
-        resp = requests.get(url, headers=self._upstream_headers(), timeout=15)
+        resp = requests.get(url, headers=self._upstream_headers(url), timeout=15)
         resp.raise_for_status()
         lines = resp.text.splitlines()
         out: list[str] = []
@@ -210,7 +238,7 @@ class _ProxyHandler(http.server.BaseHTTPRequestHandler):
     def _rewrite_variant(self, url: str) -> str:
         import requests
 
-        resp = requests.get(url, headers=self._upstream_headers(), timeout=15)
+        resp = requests.get(url, headers=self._upstream_headers(url), timeout=15)
         resp.raise_for_status()
         lines = resp.text.splitlines()
         out: list[str] = []
@@ -248,10 +276,15 @@ class _ProxyHandler(http.server.BaseHTTPRequestHandler):
             else:
                 self.send_response(404)
                 self.end_headers()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
         except Exception as exc:
             print(f"[EON proxy] request failed: {exc}", file=sys.stderr, flush=True)
-            self.send_response(502)
-            self.end_headers()
+            try:
+                self.send_response(502)
+                self.end_headers()
+            except Exception:
+                pass
 
     def do_HEAD(self) -> None:
         self.send_response(200)
@@ -365,8 +398,6 @@ def _run_hls_mode(args: list[str], ffmpeg_bin: str) -> None:
     playlist_path = stream_dir / "index.m3u8"
     segment_pattern = str(stream_dir / "seg_%05d.ts")
 
-    # Za najvecu kompatibilnost sa Chromecastom koristi H.264 + AAC;
-    # ako zelis manji CPU i stream vec ima H.264/AAC, mozes promijeniti video u "-c:v", "copy".
     hls_cmd = [
         ffmpeg_bin,
         "-fflags",
@@ -376,13 +407,10 @@ def _run_hls_mode(args: list[str], ffmpeg_bin: str) -> None:
         "-i",
         source_for_ffmpeg,
         "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-tune",
-        "zerolatency",
-        "-pix_fmt",
-        "yuv420p",
+        "copy",
+        "-copyts",
+        "-avoid_negative_ts",
+        "make_zero",
         "-c:a",
         "aac",
         "-ac",
@@ -405,7 +433,6 @@ def _run_hls_mode(args: list[str], ffmpeg_bin: str) -> None:
     print(f"[EON hls] starting: {' '.join(hls_cmd)}", file=sys.stderr, flush=True)
     proc = subprocess.Popen(hls_cmd, stdout=subprocess.DEVNULL, stderr=sys.stderr)
 
-    # Cekaj da ffmpeg napravi prvi index.m3u8 i bar jedan .ts segment
     ready_deadline = time.monotonic() + 15.0
     while time.monotonic() < ready_deadline:
         if playlist_path.exists() and any(stream_dir.glob("*.ts")):
@@ -429,13 +456,11 @@ def _run_hls_mode(args: list[str], ffmpeg_bin: str) -> None:
     signal.signal(signal.SIGTERM, _cleanup)
     signal.signal(signal.SIGINT, _cleanup)
 
-    # Salji index.m3u8 na stdout (pipe:1) ako Dispatcharr cita stdout ili koristi lokalni HTTP
     try:
         while proc.poll() is None:
             if playlist_path.exists():
                 sys.stdout.buffer.seek(0)
                 data = playlist_path.read_bytes()
-                # Prefiksiraj relativne segmente punim lokalnim HTTP URL-om
                 rewritten = "\n".join(
                     (
                         f"http://127.0.0.1:{port}/hls/{stream_id}/{line.strip()}"

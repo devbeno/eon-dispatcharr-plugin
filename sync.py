@@ -237,7 +237,7 @@ def _configure_m3u_account(channel_list: list[EonChannel] | None = None) -> None
         name="EON TV",
         defaults={
             "command": "python3",
-            "parameters": '/data/plugins/eon_dispatcharr_plugin/ffmpeg_wrapper.py -allowed_extensions ALL -user_agent "{userAgent}" -i {streamUrl} -c:v copy -c:a copy -f mpegts pipe:1',
+            "parameters": '/data/plugins/eon_dispatcharr_plugin/ffmpeg_wrapper.py --hls -allowed_extensions ALL -user_agent "{userAgent}" -i {streamUrl}',
             "is_active": True,
         },
     )
