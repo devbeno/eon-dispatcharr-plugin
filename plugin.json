@@ -1,7 +1,7 @@
 {
   "name": "EON TV Telemach BH",
   "key": "eon_dispatcharr_plugin",
-  "version": "0.2.1",
+  "version": "0.2.3",
   "description": "Imports Telemach BH (EON BiH) TV/radio channels, catch-up, and XMLTV EPG into Dispatcharr.",
   "author": "Local installation",
   "capabilities": [
