@@ -1,0 +1,119 @@
+{
+  "name": "EON TV Telemach BH",
+  "version": "0.2.0",
+  "description": "Imports Telemach BH (EON BiH) TV/radio channels, catch-up, and XMLTV EPG into Dispatcharr.",
+  "author": "Local installation",
+  "capabilities": [
+    "outbound_network",
+    "subprocess"
+  ],
+  "fields": [
+    {
+      "id": "username",
+      "label": "EON username",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "id": "password",
+      "label": "EON password",
+      "type": "string",
+      "default": "",
+      "input_type": "password"
+    },
+    {
+      "id": "include_radio",
+      "label": "Include radio channels",
+      "type": "boolean",
+      "default": false,
+      "help_text": "Import available EON radio streams alongside TV channels."
+    },
+    {
+      "id": "enable_catchup",
+      "label": "Enable catch-up tags (7 days)",
+      "type": "boolean",
+      "default": true,
+      "help_text": "Add catchup-days and catchup-source attributes for channels with archive support."
+    },
+    {
+      "id": "hide_unsubscribed",
+      "label": "Hide unsubscribed channels",
+      "type": "boolean",
+      "default": true
+    },
+    {
+      "id": "epg_days",
+      "label": "EPG days",
+      "type": "number",
+      "default": 3,
+      "help_text": "Number of days to export (1 to 7)."
+    },
+    {
+      "id": "sync_interval_hours",
+      "label": "Auto sync interval (hours)",
+      "type": "number",
+      "default": 4,
+      "help_text": "How often to refresh channels and EPG automatically. Set to 0 to disable."
+    },
+    {
+      "id": "stream_profile",
+      "label": "Stream profile",
+      "type": "string",
+      "default": "",
+      "help_text": "Optional EON rendering-profile coreStreamId override."
+    },
+    {
+      "id": "device_serial",
+      "label": "Device serial",
+      "type": "string",
+      "default": "",
+      "help_text": "Optional fixed EON device serial to preserve registration across resets."
+    }
+  ],
+  "actions": [
+    {
+      "id": "status",
+      "label": "Check status",
+      "description": "Inspect saved session, cached channels, M3U, and EPG files.",
+      "button_label": "Status"
+    },
+    {
+      "id": "test_connection",
+      "label": "Test connection",
+      "description": "Authenticate and validate the Telemach BH EON account.",
+      "button_label": "Test"
+    },
+    {
+      "id": "sync_channels",
+      "label": "Sync channels",
+      "description": "Generate local M3U playlist and refresh Dispatcharr M3U account.",
+      "button_label": "Sync channels"
+    },
+    {
+      "id": "sync_epg",
+      "label": "Sync EPG",
+      "description": "Generate XMLTV data and refresh Dispatcharr EPG source.",
+      "button_label": "Sync EPG"
+    },
+    {
+      "id": "sync_all",
+      "label": "Sync all",
+      "description": "Refresh channels, stream cache, and EPG data.",
+      "button_label": "Sync all",
+      "button_variant": "filled",
+      "button_color": "blue"
+    },
+    {
+      "id": "clear_session",
+      "label": "Clear EON session",
+      "description": "Remove saved EON device and token state. Credentials are kept.",
+      "button_label": "Clear session",
+      "button_color": "orange",
+      "confirm": {
+        "required": true,
+        "title": "Clear EON session?",
+        "message": "The next sync will register a new EON web device."
+      }
+    }
+  ]
+}

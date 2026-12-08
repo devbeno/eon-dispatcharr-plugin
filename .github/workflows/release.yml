@@ -1,0 +1,40 @@
+name: Release EON TV Plugin
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.2.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build eon_dispatcharr_plugin.zip
+        run: |
+          rm -rf build_pkg eon_dispatcharr_plugin.zip
+          mkdir -p build_pkg/eon_dispatcharr_plugin
+          cp -f plugin.json plugin.py eon_client.py ffmpeg_wrapper.py sync.py tasks.py build_pkg/eon_dispatcharr_plugin/
+          [ -f README.md ] && cp -f README.md build_pkg/eon_dispatcharr_plugin/ || true
+          (cd build_pkg/eon_dispatcharr_plugin && zip -rq ../../eon_dispatcharr_plugin.zip .)
+          rm -rf build_pkg
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+          name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+          files: eon_dispatcharr_plugin.zip
+          generate_release_notes: true
