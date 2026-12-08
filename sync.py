@@ -375,7 +375,7 @@ def _m3u_escape(value: str) -> str:
 
 def run_configured_sync() -> None:
     from apps.plugins.models import PluginConfig
-    config = PluginConfig.objects.get(key="eon_dispatcharr_plugin")
+    config = PluginConfig.objects.get(key=_PLUGIN_DIR.name)
     result = run_sync(config.settings, channels=True, epg=True, test_only=False)
     print(result.message)
 

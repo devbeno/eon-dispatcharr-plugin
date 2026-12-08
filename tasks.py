@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 try:
     from celery import shared_task
 except ImportError:
@@ -15,7 +17,7 @@ if shared_task is not None:
         except Exception as exc:
             return {"status": "error", "message": f"Cannot load PluginConfig: {exc}"}
 
-        config = PluginConfig.objects.filter(key="eon_dispatcharr_plugin").first()
+        config = PluginConfig.objects.filter(key=Path(__file__).resolve().parent.name).first()
         if not config:
             return {"status": "skipped", "message": "EON TV plugin config not found."}
 

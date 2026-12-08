@@ -302,22 +302,16 @@ class EonClient:
         user_hash = hashlib.sha256(self.username.encode("utf-8")).hexdigest().upper()
         boundary = "----WebKitFormBoundary2VHeBtQPpnSo3SjK"
         body = (
-            f"--{boundary}
-Content-Disposition: form-data; name="username"
-
-{user_hash}
-"
-            f"--{boundary}
-Content-Disposition: form-data; name="password"
-
-{self.password}
-"
-            f"--{boundary}
-Content-Disposition: form-data; name="device_number"
-
-{self.state['device_number']}
-"
-            f"--{boundary}--"
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="username"\r\n\r\n'
+            f"{user_hash}\r\n"
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="password"\r\n\r\n'
+            f"{self.password}\r\n"
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="device_number"\r\n\r\n'
+            f"{self.state['device_number']}\r\n"
+            f"--{boundary}--\r\n"
         )
         response = self.session.post(
             f"{self.api}/oauth/token?grant_type=password",
