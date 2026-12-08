@@ -12,7 +12,7 @@ Namjenski Dispatcharr plugin i stream wrapper prilagođen isključivo za **Telem
 
 ## Kako instalirati
 
-1. Skini ZIP paket [eon-dispatcharr-plugin.zip](https://github.com/devbeno/eon-dispatcharr-plugin/releases/latest/download/eon-dispatcharr-plugin.zip).
+1. Skini ZIP paket [eon-dispatcharr-plugin.zip](https://github.com/devbeno/eon-dispatcharr-plugin/releases/latest/download/eon_dispatcharr_plugin.zip).
 2. U Dispatcharr-u otvori **Plugins** i uradi **upload / import** tog ZIP fajla.
 3. Omogući plugin (**EON TV Telemach BH**).
 
